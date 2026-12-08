@@ -26,14 +26,17 @@ target_link_libraries(taiga-test-utils PUBLIC
 	taiga-core
 )
 
-# gui links to app, which is part of the executable, so gui tests need its sources
-add_library(taiga-test-app STATIC
-	../src/app/application.cpp
-	../src/app/application.hpp
-	../src/app/migration.cpp
-	../src/app/migration.hpp
+# gui links to app, which is part of the executable, so gui tests need its sources. They're
+# compiled into each test, since GNU ld wouldn't go back to a static library that comes
+# before gui on the command line to resolve gui's references to app.
+add_library(taiga-test-app INTERFACE)
+target_sources(taiga-test-app INTERFACE
+	${CMAKE_SOURCE_DIR}/src/app/application.cpp
+	${CMAKE_SOURCE_DIR}/src/app/application.hpp
+	${CMAKE_SOURCE_DIR}/src/app/migration.cpp
+	${CMAKE_SOURCE_DIR}/src/app/migration.hpp
 )
-target_link_libraries(taiga-test-app PUBLIC taiga-compat taiga-gui taiga-resources taiga-test-utils)
+target_link_libraries(taiga-test-app INTERFACE taiga-compat taiga-gui taiga-resources taiga-test-utils)
 
 taiga_add_test(app/migration
 	SOURCES ../src/app/migration.cpp ../src/app/migration.hpp
