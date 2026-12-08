@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:nyaa="https://nyaa.si/xmlns/nyaa">
+  <channel>
+    <title>Feed</title>
+    <link>https://example.com/</link>
+    <description>Description</description>
+    <atom:link href="https://example.com/rss" rel="self" type="application/rss+xml" />
+    <item>
+      <title>First &amp; Second</title>
+      <link><![CDATA[https://example.com/download/1.torrent]]></link>
+      <guid isPermaLink="false">abc</guid>
+      <pubDate>Tue, 08 Dec 2026 00:34:32 -0000</pubDate>
+      <category domain="https://example.com/c">Anime</category>
+      <enclosure url="magnet:?xt=urn:btih:abc" length="1024" type="application/x-bittorrent" />
+      <nyaa:size>1.5 GiB</nyaa:size>
+      <description><![CDATA[<a href="https://example.com/view/1">Info</a>]]></description>
+    </item>
+    <item>
+      <description>Only a description</description>
+    </item>
+    <item>
+      <link>https://example.com/no-title-or-description</link>
+    </item>
+  </channel>
+</rss>

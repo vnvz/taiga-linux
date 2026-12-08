@@ -18,7 +18,9 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -73,5 +75,9 @@ struct Feed {
   Channel channel;
   std::vector<Item> items;
 };
+
+// Returns `std::nullopt` if the data isn't a well-formed RSS document. Items without a title and
+// a description are skipped, since the specification requires one of them.
+std::optional<Feed> parse(std::string_view data);
 
 }  // namespace rss

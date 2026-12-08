@@ -8,6 +8,7 @@ target_sources(taiga-base PRIVATE
 	log.cpp
 	log.hpp
 	preprocessor.h
+	rss.cpp
 	rss.hpp
 	settings.cpp
 	settings.hpp
