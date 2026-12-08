@@ -194,6 +194,29 @@ Mudanças no Taiga (`src/track/media.cpp`):
   (Ubuntu não tem Qt 6.10 nos repositórios). Flatpak: MPRIS funciona, `/proc` de processos do host não.
 - CI só se for útil para gerar esses pacotes.
 
+### Fase 5 — Torrents (2026-12-08)
+
+O recurso **não existe no v2 upstream em nenhuma plataforma** (só placeholders), então aqui ele
+diverge do upstream. Escopo escolhido: o essencial do v1, sem o editor de filtros nem a
+verificação automática. Quando o Eren fizer o dele, o nosso deve ser descartado em favor do
+oficial.
+- `base/rss.cpp`: parser de RSS 2.0 (com elementos de namespace, ex. `nyaa:size`).
+- `track/torrent*`: itens do feed viram torrents (tamanho, seeders e magnet por fonte: nyaa.si,
+  TokyoTosho, SubsPlease, AnimeTosho), reconhecimento com anitomy, "episódio novo" = anime
+  em Watching com episódio depois do progresso, sem os já baixados e na resolução preferida.
+  "Baixar episódios novos" pega um torrent por episódio (o com mais seeders) e ignora batches.
+  Histórico dos baixados em `torrent_history.json` (até 1000 títulos).
+- Entrega ao cliente: sem cliente configurado, `QDesktopServices` (xdg-open) com o magnet ou o
+  `.torrent` salvo em `<dados>/torrents/`; com cliente, `QProcess::startDetached` com a pasta do
+  anime para qBittorrent, transmission-remote, deluge-console e aria2c.
+- GUI: página Torrents (busca pela caixa de busca, filtro "só episódios novos", menu de contexto),
+  "Search for torrents" no menu do anime, e Configurações > Torrents / Downloads / Filters
+  (montadas em código, sem mexer no `settings_dialog.ui`).
+- [x] Testes: parser, fontes, reconhecimento, cliente, pastas, rede (FakeNetwork) e model da
+  tabela. Testado contra o nyaa.si real (busca e download de um `.torrent`) e a tela renderizada
+  offscreen com dados de teste.
+- [ ] Testar com conta real: abrir no cliente de torrent de verdade (xdg-open e qBittorrent).
+
 ## 4. Riscos / perguntas em aberto
 - **Upstream ativo:** o v2 está em desenvolvimento no `erengy/taiga`. Manter as mudanças
   pequenas e isoladas (arquivos `*_linux`, `#ifdef`) só para conseguir puxar as atualizações dele
