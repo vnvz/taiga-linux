@@ -1,0 +1,75 @@
+# Build environment for the Taiga AppImage.
+#
+# AlmaLinux 9 has glibc 2.34, so the AppImage runs on any distribution with
+# glibc 2.34 or newer (e.g. Ubuntu 22.04, Debian 12, Fedora 35, Linux Mint 21).
+#
+# The code needs GCC 16 (e.g. std::ranges::starts_with in anitomy). gcc-toolset links the
+# parts of libstdc++ that are newer than the system's statically, so the binary
+# still runs with the older libstdc++ of the target system.
+#
+# Qt comes from the official binaries (via aqtinstall), which target generic
+# x86-64. Never bundle libraries from the build host: distributions such as
+# CachyOS compile them for newer CPUs (e.g. znver4), which crashes on others.
+
+FROM docker.io/library/almalinux:9
+
+# Besides the toolchain (and libglvnd-devel, for the OpenGL headers that
+# Qt6Gui requires at configure time), this installs the libraries that Qt and its plugins
+# load at runtime (from dbus-libs on), so that linuxdeploy can bundle the ones
+# that are not expected to exist on every system.
+RUN dnf -y install dnf-plugins-core epel-release \
+ && dnf config-manager --set-enabled crb \
+ && dnf -y install \
+      cmake \
+      file \
+      findutils \
+      gcc-toolset-16-gcc-c++ \
+      git \
+      libglvnd-devel \
+      ninja-build \
+      python3-pip \
+      dbus-libs \
+      fontconfig \
+      freetype \
+      glib2 \
+      libX11-xcb \
+      libglvnd-egl \
+      libglvnd-opengl \
+      libwayland-client \
+      libwayland-cursor \
+      libwayland-egl \
+      libxcb \
+      libxkbcommon \
+      libxkbcommon-x11 \
+      openssl-libs \
+      xcb-util-cursor \
+      xcb-util-image \
+      xcb-util-keysyms \
+      xcb-util-renderutil \
+      xcb-util-wm \
+ && dnf clean all
+
+ARG AQT_VERSION=3.3.0
+ARG QT_VERSION=6.12.1
+# qtdeclarative is only needed at build time, by lrelease (translations).
+RUN pip3 install --no-cache-dir aqtinstall==${AQT_VERSION} \
+ && aqt install-qt linux desktop ${QT_VERSION} linux_gcc_64 \
+      --outputdir /opt/qt \
+      --archives icu qtbase qtdeclarative qtsvg qttools qttranslations qtwayland \
+      --modules qtimageformats \
+ && rm -rf /opt/qt/${QT_VERSION}/gcc_64/doc /opt/qt/${QT_VERSION}/gcc_64/examples
+
+ENV QT_DIR=/opt/qt/${QT_VERSION}/gcc_64
+
+ARG LINUXDEPLOY_TAG=1-alpha-20251107-1
+ARG LINUXDEPLOY_QT_TAG=1-alpha-20250213-1
+RUN mkdir -p /opt/linuxdeploy \
+ && curl -fsSL -o /opt/linuxdeploy/linuxdeploy-x86_64.AppImage \
+      https://github.com/linuxdeploy/linuxdeploy/releases/download/${LINUXDEPLOY_TAG}/linuxdeploy-x86_64.AppImage \
+ && curl -fsSL -o /opt/linuxdeploy/linuxdeploy-plugin-qt-x86_64.AppImage \
+      https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/${LINUXDEPLOY_QT_TAG}/linuxdeploy-plugin-qt-x86_64.AppImage \
+ && chmod +x /opt/linuxdeploy/*.AppImage
+
+# There is no FUSE inside the container.
+ENV APPIMAGE_EXTRACT_AND_RUN=1
+ENV PATH=/opt/linuxdeploy:${PATH}
