@@ -28,6 +28,14 @@ target_sources(taiga-track PRIVATE
 	scanner.hpp
 	settings.cpp
 	settings.hpp
+	torrent.cpp
+	torrent.hpp
+	torrent_client.cpp
+	torrent_client.hpp
+	torrent_feed.cpp
+	torrent_feed.hpp
+	torrent_history.cpp
+	torrent_history.hpp
 	update_decision.cpp
 	update_decision.hpp
 	update_session.cpp
