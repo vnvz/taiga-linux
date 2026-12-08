@@ -38,6 +38,8 @@ target_sources(taiga-gui PRIVATE
 	library/library_widget.cpp
 	library/library_widget.hpp
 
+	list/list_export.cpp
+	list/list_export.hpp
 	list/list_widget.cpp
 	list/list_widget.hpp
 
@@ -53,6 +55,8 @@ target_sources(taiga-gui PRIVATE
 	main/navigation_widget.hpp
 	main/now_playing_widget.cpp
 	main/now_playing_widget.hpp
+	main/orange.cpp
+	main/orange.hpp
 	main/status_bar.cpp
 	main/status_bar.hpp
 	main/status_bar_controller.cpp
@@ -77,6 +81,8 @@ target_sources(taiga-gui PRIVATE
 	search/search_widget.cpp
 	search/search_widget.hpp
 
+	settings/settings.cpp
+	settings/settings.hpp
 	settings/settings_dialog.cpp
 	settings/settings_dialog.hpp
 	settings/settings_page.cpp
@@ -109,6 +115,8 @@ target_sources(taiga-gui PRIVATE
 	utils/painters.hpp
 	utils/rating.cpp
 	utils/rating.hpp
+	utils/session.cpp
+	utils/session.hpp
 	utils/svg_icon_engine.cpp
 	utils/svg_icon_engine.hpp
 	utils/theme.cpp
@@ -128,6 +136,7 @@ target_link_libraries(taiga-gui
 	Qt6::Widgets
 	taiga-config
 	taiga-deps
+	taiga-share
 )
 
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")

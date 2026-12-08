@@ -23,7 +23,9 @@
 #include <algorithm>
 
 #include "base/string.hpp"
-#include "taiga/settings.hpp"
+#include "gui/settings/settings.hpp"
+#include "media/anime.hpp"
+#include "media/settings.hpp"
 #include "ui_settings_dialog.h"
 
 namespace gui {
@@ -60,7 +62,7 @@ void SettingsPageApplication::load() {
     combo->addItem(tr("Light"), static_cast<int>(Qt::ColorScheme::Light));
     combo->addItem(tr("Dark"), static_cast<int>(Qt::ColorScheme::Dark));
     combo->setCurrentIndex(
-        std::max(0, combo->findData(static_cast<int>(taiga::settings()->appColorScheme()))));
+        std::max(0, combo->findData(static_cast<int>(gui::settings::colorScheme()))));
   }
   {
     using anime::TitleLanguage;
@@ -69,12 +71,12 @@ void SettingsPageApplication::load() {
     combo->addItem(tr("English"), static_cast<int>(TitleLanguage::English));
     combo->addItem(tr("Native"), static_cast<int>(TitleLanguage::Native));
     combo->setCurrentIndex(
-        std::max(0, combo->findData(static_cast<int>(taiga::settings()->appTitleLanguage()))));
+        std::max(0, combo->findData(static_cast<int>(anime::settings::titleLanguage()))));
   }
-  ui_->hideNsfwCheckBox->setChecked(taiga::settings()->appHideNsfw());
+  ui_->hideNsfwCheckBox->setChecked(gui::settings::hideNsfw());
   {
-    ui_->closeToTrayCheckBox->setChecked(taiga::settings()->appCloseToTray());
-    ui_->startInTrayCheckBox->setChecked(taiga::settings()->appStartInTray());
+    ui_->closeToTrayCheckBox->setChecked(gui::settings::closeToTray());
+    ui_->startInTrayCheckBox->setChecked(gui::settings::startInTray());
     if (!QSystemTrayIcon::isSystemTrayAvailable()) {
       ui_->behaviorGroupBox->setDisabled(true);
       ui_->behaviorGroupBox->setToolTip(tr("The system tray is not available."));
@@ -83,16 +85,16 @@ void SettingsPageApplication::load() {
 }
 
 void SettingsPageApplication::apply() const {
-  taiga::settings()->setAppColorScheme(
+  gui::settings::setColorScheme(
       static_cast<Qt::ColorScheme>(ui_->colorSchemeComboBox->currentData().toInt()));
 
-  taiga::settings()->setAppTitleLanguage(
+  anime::settings::setTitleLanguage(
       static_cast<anime::TitleLanguage>(ui_->titleLanguageComboBox->currentData().toInt()));
 
-  taiga::settings()->setAppHideNsfw(ui_->hideNsfwCheckBox->isChecked());
+  gui::settings::setHideNsfw(ui_->hideNsfwCheckBox->isChecked());
 
-  taiga::settings()->setAppCloseToTray(ui_->closeToTrayCheckBox->isChecked());
-  taiga::settings()->setAppStartInTray(ui_->startInTrayCheckBox->isChecked());
+  gui::settings::setCloseToTray(ui_->closeToTrayCheckBox->isChecked());
+  gui::settings::setStartInTray(ui_->startInTrayCheckBox->isChecked());
 }
 
 }  // namespace gui

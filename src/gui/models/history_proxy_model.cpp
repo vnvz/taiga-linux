@@ -20,6 +20,7 @@
 
 #include "base/string.hpp"
 #include "gui/models/history_model.hpp"
+#include "gui/utils/format.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_history.hpp"
 #include "media/anime_utils.hpp"

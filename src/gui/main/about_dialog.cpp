@@ -27,7 +27,7 @@
 #include <QMouseEvent>
 
 #include "base/string.hpp"
-#include "taiga/orange.hpp"
+#include "gui/main/orange.hpp"
 #include "taiga/version.hpp"
 
 namespace gui {
@@ -98,7 +98,7 @@ QString getAboutDialogText() {
   QStringList sections;
 
   const auto addSection = [&sections](const QString& title, const QString& text) {
-    sections.append(u"<b>%1:</b><br>%2"_s.arg(title).arg(text));
+    sections.append(u"<b>%1:</b><br>%2"_s.arg(title, text));
   };
 
   sections.append(u"<big><b>Taiga</b> %1</big>"_s.arg(version));
@@ -129,7 +129,7 @@ void displayAboutDialog(QWidget* parent) {
 }
 
 AboutDialogHandler::AboutDialogHandler(QObject* parent)
-    : QObject(parent), orange_(new taiga::Orange(this)) {
+    : QObject(parent), orange_(new Orange(this)) {
   connect(orange_, &QThread::finished, this, &AboutDialogHandler::resetWindowTitle);
 }
 

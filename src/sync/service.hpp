@@ -69,7 +69,10 @@ private slots:
   void onAuthenticationCompleted(bool authenticated);
 };
 
+// The service to synchronize with, from settings. Anime IDs, list entries and scores all belong
+// to it.
 ServiceId currentServiceId();
+
 ServiceId serviceIdFromSlug(const QString& slug);
 QString serviceName(const ServiceId serviceId);
 QString serviceSlug(const ServiceId serviceId);

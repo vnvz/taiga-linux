@@ -21,6 +21,7 @@
 #include <QObject>
 #include <QTimer>
 #include <anisthesia.hpp>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
@@ -28,6 +29,21 @@
 #include "track/episode.hpp"
 
 namespace track::media {
+
+struct PlayerWindow {
+  anisthesia::Player player;
+  void* handle = nullptr;
+  anisthesia::Media media;
+};
+
+struct DetectedMedia {
+  PlayerWindow window;
+  Episode episode;
+  std::optional<std::string> file;
+};
+
+std::optional<DetectedMedia> detectMedia(std::vector<PlayerWindow> windows,
+                                         const void* previousHandle);
 
 class Detection final : public QObject {
   Q_OBJECT
@@ -53,7 +69,7 @@ public:
   void setCurrentEpisodeAnimeId(int animeId);
 
 signals:
-  void currentEpisodeChanged(std::optional<track::Episode> media) const;
+  void currentEpisodeChanged(std::optional<track::Episode> media);
 
 private:
   void setPollingEnabled(bool enabled);

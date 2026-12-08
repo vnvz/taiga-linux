@@ -44,6 +44,7 @@ class Queue final : public QObject {
 public:
   explicit Queue(QObject* parent);
 
+  bool exists() const;
   void init();
 
   void push(const int animeId, const anime::list::Fields dirty);
@@ -79,8 +80,6 @@ private:
 
   void bindItemToQuery(const QueueItem& item, QSqlQuery& q) const;
   QueueItem itemFromQuery(const QSqlQuery& q) const;
-
-  void migrateFromV1();
 
   void handleResult(const bool success, const QString& error, const ListEntry* remote);
   void reconcile(const int animeId, const ListEntry* remote);

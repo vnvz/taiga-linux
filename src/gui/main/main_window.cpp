@@ -18,12 +18,21 @@
 
 #include "main_window.hpp"
 
+#include <QAction>
+#include <QApplication>
+#include <QCloseEvent>
 #include <QDesktopServices>
 #include <QFileDialog>
-#include <QtWidgets>
+#include <QHBoxLayout>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
+#include <QToolButton>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <optional>
 
+#include "app/application.hpp"
 #include "base/string.hpp"
 #include "gui/common/spinner_widget.hpp"
 #include "gui/history/history_widget.hpp"
@@ -36,24 +45,27 @@
 #include "gui/main/status_bar.hpp"
 #include "gui/main/status_bar_controller.hpp"
 #include "gui/search/search_widget.hpp"
+#include "gui/settings/settings.hpp"
 #include "gui/settings/settings_dialog.hpp"
 #include "gui/utils/format.hpp"
+#include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
 #include "gui/utils/tray_icon.hpp"
 #include "gui/utils/widgets.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_utils.hpp"
+#include "share/settings.hpp"
 #include "sync/anilist/anilist.hpp"
 #include "sync/kitsu/kitsu.hpp"
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/queue.hpp"
 #include "sync/service.hpp"
+#include "sync/settings.hpp"
 #include "taiga/accounts.hpp"
-#include "taiga/application.hpp"
-#include "taiga/session.hpp"
-#include "taiga/settings.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/media.hpp"
+#include "track/settings.hpp"
 #include "track/update_session.hpp"
 #include "ui_main_window.h"
 
@@ -72,7 +84,7 @@ MainWindow::MainWindow() : ui_(new Ui::MainWindow) {
   enableMicaBackground(this);
 #endif
 
-  if (const auto geometry = taiga::session.mainWindowGeometry(); !geometry.isEmpty()) {
+  if (const auto geometry = session.mainWindowGeometry(); !geometry.isEmpty()) {
     restoreGeometry(geometry);
     centerWidgetToScreen(this);
   }
@@ -82,7 +94,7 @@ MainWindow::MainWindow() : ui_(new Ui::MainWindow) {
 }
 
 MainWindow* mainWindow() {
-  return taiga::app()->mainWindow();
+  return app::get()->mainWindow();
 }
 
 NavigationWidget* MainWindow::navigation() const {
@@ -134,27 +146,25 @@ void MainWindow::initActions() {
 
   ui_->actionToggleDetection->setChecked(track::media::detection()->isEnabled());
   connect(ui_->actionToggleDetection, &QAction::toggled, this,
-          [](const bool checked) { taiga::settings()->setDetectionEnabled(checked); });
+          [](const bool checked) { track::settings::setDetectionEnabled(checked); });
 
-  ui_->actionToggleSharing->setChecked(taiga::settings()->sharingEnabled());
+  ui_->actionToggleSharing->setChecked(share::settings::enabled());
   connect(ui_->actionToggleSharing, &QAction::toggled, this,
-          [](const bool checked) { taiga::settings()->setSharingEnabled(checked); });
+          [](const bool checked) { share::settings::setEnabled(checked); });
 
-  ui_->actionToggleSynchronization->setChecked(taiga::settings()->syncEnabled());
+  ui_->actionToggleSynchronization->setChecked(sync::settings::enabled());
   connect(ui_->actionToggleSynchronization, &QAction::toggled, this,
-          [](const bool checked) { taiga::settings()->setSyncEnabled(checked); });
+          [](const bool checked) { sync::settings::setEnabled(checked); });
 
   // Settings can also be changed from the settings dialog.
-  connect(taiga::settings(), &taiga::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(taiga::Settings::Key::kDetectionEnabled)) {
-      ui_->actionToggleDetection->setChecked(taiga::settings()->detectionEnabled());
-    }
-    if (keys.contains(taiga::Settings::Key::kSharingEnabled)) {
-      ui_->actionToggleSharing->setChecked(taiga::settings()->sharingEnabled());
-    }
-    if (keys.contains(taiga::Settings::Key::kSyncEnabled)) {
-      ui_->actionToggleSynchronization->setChecked(taiga::settings()->syncEnabled());
-    }
+  const auto* store = taiga::settingsStore();
+  store->observe(this, {track::settings::kDetectionEnabled}, [this] {
+    ui_->actionToggleDetection->setChecked(track::settings::detectionEnabled());
+  });
+  store->observe(this, {share::settings::kEnabled},
+                 [this] { ui_->actionToggleSharing->setChecked(share::settings::enabled()); });
+  store->observe(this, {sync::settings::kEnabled}, [this] {
+    ui_->actionToggleSynchronization->setChecked(sync::settings::enabled());
   });
 }
 
@@ -302,8 +312,8 @@ void MainWindow::initStatusbar() {
               statusBarController_->showMessage({
                   .source = StatusBarController::Source::Sync,
                   .text = tr("Synchronizing with %1... (%2)")
-                              .arg(sync::serviceName(sync::currentServiceId()))
-                              .arg(gui::formatTransferProgress(current, total)),
+                              .arg(sync::serviceName(sync::currentServiceId()),
+                                   gui::formatTransferProgress(current, total)),
               });
             });
   }
@@ -348,16 +358,16 @@ void MainWindow::initStatusbar() {
     });
   });
 
-  connect(anime::db(), &anime::Database::itemDeleted, this,
-          [this](const int, const QString& title) {
-            if (title.isEmpty()) return;
+  connect(anime::db(), &anime::Database::itemDeleted, this, [this](const int, const Anime& item) {
+    const auto title = anime::preferredTitle(item);
+    if (title.empty()) return;
 
-            statusBarController_->showMessage({
-                .source = StatusBarController::Source::Sync,
-                .text = tr("Anime removed from database: %1").arg(title),
-                .spin = false,
-            });
-          });
+    statusBarController_->showMessage({
+        .source = StatusBarController::Source::Sync,
+        .text = tr("Anime removed from database: %1").arg(title),
+        .spin = false,
+    });
+  });
 }
 
 void MainWindow::initToolbar() {
@@ -443,17 +453,17 @@ void MainWindow::initTrayIcon() {
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-  taiga::session.setMainWindowGeometry(saveGeometry());
+  session.setMainWindowGeometry(saveGeometry());
   if (listWidget_) listWidget_->saveState();
   if (searchWidget_) searchWidget_->saveState();
 
   // Closed by the user, rather than by quitting the application.
   if (event->spontaneous()) {
-    if (taiga::settings()->appCloseToTray() && canHideToTray()) {
+    if (gui::settings::closeToTray() && canHideToTray()) {
       hide();
       event->ignore();
-      if (!taiga::session.mainWindowTrayNoticeShown()) {
-        taiga::session.setMainWindowTrayNoticeShown(true);
+      if (!session.mainWindowTrayNoticeShown()) {
+        session.setMainWindowTrayNoticeShown(true);
         trayIcon_->showMessage(tr("Taiga is still running"),
                                tr("Taiga keeps detecting what you watch in the background. "
                                   "To quit, use Exit from the tray menu."));
@@ -488,7 +498,7 @@ void MainWindow::navigateToListStatus(anime::list::Status status) {
 void MainWindow::updateTitle() {
   auto title = u"Taiga"_s;
 
-  if (taiga::app()->isDebug()) {
+  if (app::get()->isDebug()) {
     title += u" [debug]"_s;
   }
 

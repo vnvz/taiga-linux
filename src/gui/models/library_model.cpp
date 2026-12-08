@@ -27,6 +27,7 @@
 #include <ranges>
 
 #include "base/file.hpp"
+#include "gui/utils/format.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_utils.hpp"
 #include "track/episode.hpp"
@@ -36,8 +37,8 @@ namespace gui {
 
 LibraryModel::LibraryModel(QObject* parent) : QFileSystemModel(parent) {}
 
-int LibraryModel::columnCount(const QModelIndex&) const {
-  return NumColumns;
+int LibraryModel::columnCount(const QModelIndex& parent) const {
+  return parent.column() > 0 ? 0 : NumColumns;
 }
 
 QVariant LibraryModel::data(const QModelIndex& index, int role) const {

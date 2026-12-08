@@ -22,6 +22,7 @@
 
 #include "base/string.hpp"
 #include "gui/models/anime_list_model.hpp"
+#include "gui/utils/format.hpp"
 #include "media/anime.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_list_utils.hpp"
@@ -241,8 +242,10 @@ std::partial_ordering AnimeListProxyModel::compare(const QModelIndex& lhs, const
       const auto lhsRatio = anime::list::getProgressRatio(lhsAnime, lhsEntry);
       const auto rhsRatio = anime::list::getProgressRatio(rhsAnime, rhsEntry);
       if (const auto result = lhsRatio <=> rhsRatio; result != 0) return result;
-      return anime::estimateEpisodeCount(*lhsAnime, 0) <=>
-             anime::estimateEpisodeCount(*rhsAnime, 0);
+      const auto episodeCount = [](const Anime* item, const ListEntry* entry) {
+        return anime::estimateEpisodeCount(*item, anime::list::lastEpisodeNumber(*item, entry));
+      };
+      return episodeCount(lhsAnime, lhsEntry) <=> episodeCount(rhsAnime, rhsEntry);
     }
 
     case AnimeListModel::ColumnRewatches:

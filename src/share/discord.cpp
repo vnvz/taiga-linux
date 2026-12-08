@@ -26,9 +26,12 @@
 #include "base/string.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_utils.hpp"
+#include "media/settings.hpp"
+#include "share/discord_ipc.hpp"
 #include "share/event.hpp"
+#include "share/settings.hpp"
 #include "sync/service.hpp"
-#include "taiga/settings.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/media.hpp"
 
 namespace share::discord {
@@ -54,7 +57,8 @@ QString formatEpisode(const track::Episode& episode, const int episodeCount) {
 
 Presence::Presence(QObject* parent)
     : QObject{parent},
-      activityManager_{new ActivityManager{QString::fromLatin1(kApplicationId), this}},
+      activityManager_{
+          new ActivityManager{new ipc::Client{QString::fromLatin1(kApplicationId)}, this}},
       updateTimer_{new QTimer{this}} {
   // Discord rate-limits activity updates, and players can report changes in quick succession.
   updateTimer_->setSingleShot(true);
@@ -72,25 +76,20 @@ void Presence::init() {
   connect(anime::db(), &anime::Database::itemUpdated, this, refreshIfCurrent);
   connect(anime::db(), &anime::Database::entryUpdated, this, refreshIfCurrent);
 
-  connect(taiga::settings(), &taiga::Settings::changed, this, &Presence::onSettingsChanged);
-
   applySettings();
+  taiga::settingsStore()->observe(this, {settings::kEnabled, settings::kDiscordEnabled},
+                                  [this] { applySettings(); });
+  taiga::settingsStore()->observe(this, {anime::settings::kTitleLanguage}, [this] {
+    if (episode_) updateTimer_->start();
+  });
 }
 
 void Presence::applySettings() {
-  if (taiga::settings()->sharingEnabled() && taiga::settings()->discordEnabled()) {
+  if (settings::enabled() && settings::discordEnabled()) {
     activityManager_->open();
   } else {
     activityManager_->close();
   }
-}
-
-void Presence::onSettingsChanged(const QSet<QString>& keys) {
-  static const QSet<QString> relevantKeys{
-      taiga::Settings::Key::kSharingEnabled,
-      taiga::Settings::Key::kDiscordEnabled,
-  };
-  if (keys.intersects(relevantKeys)) applySettings();
 }
 
 void Presence::onEpisodeChanged(const std::optional<track::Episode>& episode) {

@@ -30,6 +30,7 @@
 #include "gui/media/media_dialog.hpp"
 #include "gui/models/history_model.hpp"
 #include "gui/models/history_proxy_model.hpp"
+#include "gui/utils/format.hpp"
 #include "gui/utils/theme.hpp"
 #include "gui/utils/widgets.hpp"
 #include "media/anime_db.hpp"
@@ -37,7 +38,6 @@
 #include "media/anime_utils.hpp"
 #include "sync/queue.hpp"
 #include "sync/service.hpp"
-#include "taiga/settings.hpp"
 
 namespace gui {
 

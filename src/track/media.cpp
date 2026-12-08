@@ -21,16 +21,18 @@
 #include <QCoreApplication>
 #include <algorithm>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
-#include "taiga/settings.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/episode.hpp"
 #include "track/media_player.hpp"
 #include "track/recognition.hpp"
+#include "track/settings.hpp"
 
 namespace track::media {
 
@@ -48,14 +50,17 @@ struct ResolvedMedia {
 };
 
 #ifdef Q_OS_WINDOWS
-anisthesia::Media flattenMedia(const anisthesia::win::Result& result) {
-  anisthesia::Media media;
+PlayerWindow toPlayerWindow(const anisthesia::win::Result& result) {
+  PlayerWindow window{
+      .player = result.player,
+      .handle = result.window.handle,
+  };
 
   for (const auto& item : result.media) {
-    media.information.append_range(item.information);
+    window.media.information.append_range(item.information);
   }
 
-  return media;
+  return window;
 }
 #endif
 
@@ -109,6 +114,28 @@ std::optional<ResolvedMedia> resolveMedia(const MediaFields& fields) {
 
 }  // namespace
 
+std::optional<DetectedMedia> detectMedia(std::vector<PlayerWindow> windows,
+                                         const void* previousHandle) {
+  if (previousHandle) {
+    std::ranges::stable_partition(windows, [previousHandle](const PlayerWindow& window) {
+      return window.handle == previousHandle;
+    });
+  }
+
+  for (auto& window : windows) {
+    auto resolved = resolveMedia(extractMediaFields(window.media));
+    if (!resolved) continue;
+
+    return DetectedMedia{
+        .window = std::move(window),
+        .episode = std::move(resolved->episode),
+        .file = std::move(resolved->file),
+    };
+  }
+
+  return std::nullopt;
+}
+
 Detection::Detection(QObject* parent) : QObject(parent) {
   pollTimer_ = new QTimer(this);
   connect(pollTimer_, &QTimer::timeout, this, &Detection::poll);
@@ -136,27 +163,20 @@ bool Detection::init() {
   }
 
   setPollingEnabled(isEnabled());
-
-  connect(taiga::settings(), &taiga::Settings::changed, this, [this](const QSet<QString>& keys) {
-    static const QSet<QString> relevantKeys{
-        taiga::Settings::Key::kDetectionEnabled,
-        taiga::Settings::Key::kDetectionInterval,
-    };
-    if (keys.intersects(relevantKeys)) setPollingEnabled(isEnabled());
-  });
+  taiga::settingsStore()->observe(this, {settings::kDetectionEnabled, settings::kDetectionInterval},
+                                  [this] { setPollingEnabled(isEnabled()); });
 
   return true;
 }
 
 bool Detection::isEnabled() const {
-  return taiga::settings()->detectionEnabled();
+  return settings::detectionEnabled();
 }
 
 void Detection::setPollingEnabled(bool enabled) {
 #ifdef Q_OS_WINDOWS
   if (enabled) {
-    const auto interval = taiga::settings()->detectionInterval();
-    pollTimer_->start(interval);
+    pollTimer_->start(settings::detectionInterval());
   } else {
     pollTimer_->stop();
     reset();
@@ -166,7 +186,8 @@ void Detection::setPollingEnabled(bool enabled) {
 
 void Detection::poll() {
 #ifdef Q_OS_WINDOWS
-  const auto players = getEnabledPlayers(players_);
+  const auto players = getEnabledPlayers(players_, settings::disabledPlayers(),
+                                         settings::streamingDetectionEnabled());
 
   static const auto mediaProc = [](const anisthesia::MediaInfo&) {
     return true;  // Accept all media
@@ -178,23 +199,22 @@ void Detection::poll() {
     return;
   }
 
-  const auto resultIt = std::ranges::find_if(results, [this](const anisthesia::win::Result& r) {
-    return r.window.handle == currentWindowHandle_;
-  });
-  const auto& result = resultIt != results.end() ? *resultIt : results.front();
+  auto windows = results | std::views::transform(toPlayerWindow) | std::ranges::to<std::vector>();
 
-  currentPlayer_ = result.player;
-  currentMedia_ = flattenMedia(result);
-  currentWindowHandle_ = result.window.handle;
+  // The previous window stays detected only if its episode was identified
+  const void* previousHandle = isMediaIdentified() ? currentWindowHandle_ : nullptr;
+  auto detected = detectMedia(std::move(windows), previousHandle);
 
-  auto resolved = resolveMedia(extractMediaFields(*currentMedia_));
-  if (!resolved) {
+  if (!detected) {
     reset();
     return;
   }
 
-  currentFile_ = std::move(resolved->file);
-  auto& episode = resolved->episode;
+  currentPlayer_ = std::move(detected->window.player);
+  currentMedia_ = std::move(detected->window.media);
+  currentWindowHandle_ = detected->window.handle;
+  currentFile_ = std::move(detected->file);
+  auto& episode = detected->episode;
 
   const auto animeId = track::recognition::identify(episode);
   episode.setAnimeId(animeId);

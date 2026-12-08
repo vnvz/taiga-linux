@@ -32,15 +32,14 @@
 #include "media/anime_list_utils.hpp"
 #include "media/anime_season.hpp"
 #include "media/anime_utils.hpp"
-#include "taiga/settings.hpp"
+#include "media/settings.hpp"
+#include "sync/list_updates.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace gui {
 
-AnimeListModel::AnimeListModel(QObject* parent) : QAbstractListModel(parent) {
-  beginInsertRows({}, 0, anime::db()->items().size());
-  ids_ = anime::db()->items().keys();
-  endInsertRows();
-
+AnimeListModel::AnimeListModel(QObject* parent)
+    : QAbstractListModel(parent), ids_{anime::db()->items().keys()} {
   connect(imageProvider(), &ImageProvider::posterChanged, this, [this](int id) {
     if (const auto row = ids_.indexOf(id); row > -1) {
       emit dataChanged(index(row), index(row), {static_cast<int>(AnimeListItemDataRole::Poster)});
@@ -52,10 +51,8 @@ AnimeListModel::AnimeListModel(QObject* parent) : QAbstractListModel(parent) {
   connect(anime::db(), &anime::Database::entryUpdated, this, &AnimeListModel::refreshRow);
   connect(anime::db(), &anime::Database::entryDeleted, this, &AnimeListModel::refreshRow);
 
-  connect(taiga::settings(), &taiga::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(taiga::Settings::Key::kAppTitleLanguage) && !ids_.isEmpty()) {
-      emit dataChanged(index(0, 0), index(ids_.size() - 1, NumColumns - 1));
-    }
+  taiga::settingsStore()->observe(this, {anime::settings::kTitleLanguage}, [this] {
+    if (!ids_.isEmpty()) emit dataChanged(index(0, 0), index(ids_.size() - 1, NumColumns - 1));
   });
 }
 
@@ -88,12 +85,12 @@ void AnimeListModel::addIds(const QList<int>& ids) {
   endInsertRows();
 }
 
-int AnimeListModel::rowCount(const QModelIndex&) const {
-  return ids_.size();
+int AnimeListModel::rowCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : ids_.size();
 }
 
-int AnimeListModel::columnCount(const QModelIndex&) const {
-  return NumColumns;
+int AnimeListModel::columnCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : NumColumns;
 }
 
 QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
@@ -184,7 +181,7 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
           if (anime->episodeLength < 1) return disabledTextColor;
           break;
         case ColumnSeason:
-          if (!anime->dateStarted) return disabledTextColor;
+          if (!anime->dateStarted.year()) return disabledTextColor;
           break;
         case ColumnType:
           if (anime->type == anime::Type::Unknown) return disabledTextColor;
@@ -193,10 +190,10 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
           if (entry && !entry->score) return disabledTextColor;
           break;
         case ColumnStarted:
-          if (entry && !entry->dateStarted) return disabledTextColor;
+          if (entry && !entry->dateStarted.year()) return disabledTextColor;
           break;
         case ColumnCompleted:
-          if (entry && !entry->dateCompleted) return disabledTextColor;
+          if (entry && !entry->dateCompleted.year()) return disabledTextColor;
           break;
         case ColumnLastUpdated:
           if (entry && !entry->lastUpdated) return disabledTextColor;
@@ -226,7 +223,7 @@ bool AnimeListModel::setData(const QModelIndex& index, const QVariant& value, in
       if (const auto entry = anime::db()->entry(id)) {
         auto updated = *entry;
         updated.score = value.toInt();
-        anime::list::save(updated);
+        sync::saveEntry(updated);
       }
       return true;
     }

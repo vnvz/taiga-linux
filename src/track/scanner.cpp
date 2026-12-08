@@ -23,9 +23,9 @@
 #include <optional>
 #include <ranges>
 
-#include "taiga/settings.hpp"
 #include "track/episode.hpp"
 #include "track/recognition.hpp"
+#include "track/settings.hpp"
 
 namespace track {
 
@@ -83,7 +83,7 @@ std::optional<QString> findFolder(const QString& path, const int animeId) {
 bool isInsideLibraryFolders(const QString& path) {
   const auto normalizedPath = QDir::cleanPath(path);
 
-  return std::ranges::any_of(taiga::settings()->libraryFolders(), [&](const std::string& folder) {
+  return std::ranges::any_of(settings::libraryFolders(), [&](const std::string& folder) {
     auto root = QDir::cleanPath(QString::fromStdString(folder));
     if (!root.endsWith(u'/')) root += u'/';
     return normalizedPath.startsWith(root, Qt::CaseInsensitive);

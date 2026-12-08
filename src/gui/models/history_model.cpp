@@ -22,7 +22,8 @@
 #include "media/anime_db.hpp"
 #include "media/anime_history.hpp"
 #include "media/anime_utils.hpp"
-#include "taiga/settings.hpp"
+#include "media/settings.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace gui {
 
@@ -32,20 +33,19 @@ HistoryModel::HistoryModel(QObject* parent) : QAbstractListModel(parent) {
     endResetModel();
   });
 
-  connect(taiga::settings(), &taiga::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (!keys.contains(taiga::Settings::Key::kAppTitleLanguage)) return;
+  taiga::settingsStore()->observe(this, {anime::settings::kTitleLanguage}, [this] {
     if (const auto rows = rowCount(); rows > 0) {
       emit dataChanged(index(0, ColumnTitle), index(rows - 1, ColumnTitle));
     }
   });
 }
 
-int HistoryModel::rowCount(const QModelIndex&) const {
-  return anime::history()->items().size();
+int HistoryModel::rowCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : anime::history()->items().size();
 }
 
-int HistoryModel::columnCount(const QModelIndex&) const {
-  return NumColumns;
+int HistoryModel::columnCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : NumColumns;
 }
 
 QVariant HistoryModel::data(const QModelIndex& index, int role) const {

@@ -34,8 +34,12 @@ class UpdateSession final : public QObject {
   Q_DISABLE_COPY_MOVE(UpdateSession)
 
 public:
-  UpdateSession(QObject* parent);
+  // Each tick counts as a second of watching. Tests can tick faster to skip waiting.
+  explicit UpdateSession(QObject* parent,
+                         std::chrono::milliseconds tickInterval = std::chrono::seconds{1});
 
+  // Changes to settings apply to the current media too. Time already watched still counts towards
+  // the delay. Whether media is outside library folders is decided when it starts.
   void init();
 
   const UpdateState& state() const;
@@ -44,11 +48,10 @@ public:
   void cancel();
 
 signals:
-  void stateChanged(const track::UpdateState& state) const;
-  void confirmationRequested(const track::UpdateState& state) const;
+  void stateChanged(const track::UpdateState& state);
+  void confirmationRequested(const track::UpdateState& state);
 
 private:
-  void loadSettings();
   void onEpisodeChanged(std::optional<Episode> episode);
   void onMediaClosed();
   void tick();
@@ -60,10 +63,7 @@ private:
 
   std::optional<Episode> episode_;
   std::chrono::seconds elapsed_{0};
-  std::chrono::seconds delay_{0};
-  UpdateTrigger trigger_ = UpdateTrigger::AfterDelay;
   bool outsideLibrary_ = false;
-  bool pauseWhenUnfocused_ = false;
   bool paused_ = false;
   bool dismissed_ = false;
   bool committed_ = false;

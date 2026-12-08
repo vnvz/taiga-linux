@@ -24,12 +24,14 @@
 #include <QNetworkRequest>
 #include <QTimer>
 #include <QUrl>
+#include <utility>
 
 #include "base/log.hpp"
 #include "base/string.hpp"
 #include "media/anime_db.hpp"
+#include "share/settings.hpp"
 #include "taiga/network.hpp"
-#include "taiga/settings.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/media.hpp"
 #include "track/update_decision.hpp"
 #include "track/update_session.hpp"
@@ -39,11 +41,11 @@ namespace share::http {
 namespace {
 
 bool isEnabled() {
-  return taiga::settings()->sharingEnabled() && taiga::settings()->webhookEnabled();
+  return settings::enabled() && settings::webhookEnabled();
 }
 
 std::optional<QUrl> targetUrl() {
-  QUrl url{QString::fromStdString(taiga::settings()->webhookUrl()), QUrl::StrictMode};
+  QUrl url{QString::fromStdString(settings::webhookUrl()), QUrl::StrictMode};
   if (!url.isValid() || url.host().isEmpty()) return std::nullopt;
   if (url.scheme() != u"http" && url.scheme() != u"https") return std::nullopt;
   return url;
@@ -54,7 +56,7 @@ QHttpHeaders requestHeaders() {
   headers.replaceOrAppend(QHttpHeaders::WellKnownHeader::ContentType, "application/json");
 
   // User-defined headers are in "Name: value" format, and may override the common ones.
-  for (const auto& header : taiga::settings()->webhookHeaders()) {
+  for (const auto& header : settings::webhookHeaders()) {
     const auto line = QString::fromStdString(header);
     const auto separator = line.indexOf(u':');
     if (separator <= 0) continue;
@@ -70,10 +72,11 @@ QHttpHeaders requestHeaders() {
 
 }  // namespace
 
-Webhook::Webhook(QObject* parent) : QObject{parent}, playingTimer_{new QTimer{this}} {
+Webhook::Webhook(QObject* parent, const std::chrono::milliseconds playingDelay)
+    : QObject{parent}, playingTimer_{new QTimer{this}} {
   // Media players can report changes in quick succession.
   playingTimer_->setSingleShot(true);
-  playingTimer_->setInterval(std::chrono::milliseconds{1500});
+  playingTimer_->setInterval(playingDelay);
   connect(playingTimer_, &QTimer::timeout, this, &Webhook::updatePlaying);
 }
 
@@ -90,21 +93,11 @@ void Webhook::init() {
   connect(anime::db(), &anime::Database::itemUpdated, this, refreshIfCurrent);
   connect(anime::db(), &anime::Database::entryUpdated, this, refreshIfCurrent);
 
-  connect(taiga::settings(), &taiga::Settings::changed, this, &Webhook::onSettingsChanged);
-}
-
-void Webhook::applySettings() {
-  updatePlaying();
-}
-
-void Webhook::onSettingsChanged(const QSet<QString>& keys) {
-  static const QSet<QString> relevantKeys{
-      taiga::Settings::Key::kSharingEnabled,
-      taiga::Settings::Key::kWebhookEnabled,
-      taiga::Settings::Key::kWebhookHeaders,
-      taiga::Settings::Key::kWebhookUrl,
-  };
-  if (keys.intersects(relevantKeys)) applySettings();
+  // Sends `stopped` if sharing was disabled while an episode was shared as playing.
+  taiga::settingsStore()->observe(this,
+                                  {settings::kEnabled, settings::kWebhookEnabled,
+                                   settings::kWebhookHeaders, settings::kWebhookUrl},
+                                  [this] { updatePlaying(); });
 }
 
 void Webhook::onEpisodeChanged(const std::optional<track::Episode>& episode) {

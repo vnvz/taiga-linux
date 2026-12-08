@@ -29,7 +29,9 @@
 #include "gui/main/main_window.hpp"
 #include "gui/models/anime_list_model.hpp"
 #include "gui/models/anime_list_proxy_model.hpp"
+#include "gui/settings/settings.hpp"
 #include "gui/utils/format.hpp"
+#include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
 #include "media/anime.hpp"
 #include "media/anime_season.hpp"
@@ -37,8 +39,7 @@
 #include "sync/kitsu/kitsu.hpp"
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/service.hpp"
-#include "taiga/session.hpp"
-#include "taiga/settings.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace {
 
@@ -71,16 +72,14 @@ SearchWidget::SearchWidget(QWidget* parent)
       sortMenu_(new QMenu(this)),
       viewMenu_(new QMenu(this)),
       moreMenu_(new QMenu(this)) {
-  proxyModel_->setSecondarySort(taiga::session.searchListSecondarySortColumn(),
-                                taiga::session.searchListSecondarySortOrder());
-  proxyModel_->sort(taiga::session.searchListSortColumn(), taiga::session.searchListSortOrder());
-  proxyModel_->setFilters(taiga::session.searchListFilters());
-  proxyModel_->setNsfwHidden(taiga::settings()->appHideNsfw());
+  proxyModel_->setSecondarySort(session.searchListSecondarySortColumn(),
+                                session.searchListSecondarySortOrder());
+  proxyModel_->sort(session.searchListSortColumn(), session.searchListSortOrder());
+  proxyModel_->setFilters(session.searchListFilters());
+  proxyModel_->setNsfwHidden(gui::settings::hideNsfw());
 
-  connect(taiga::settings(), &taiga::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(taiga::Settings::Key::kAppHideNsfw)) {
-      proxyModel_->setNsfwHidden(taiga::settings()->appHideNsfw());
-    }
+  taiga::settingsStore()->observe(this, {gui::settings::kHideNsfw}, [this] {
+    proxyModel_->setNsfwHidden(gui::settings::hideNsfw());
   });
 
   static const auto filterValue = [](QComboBox* combo, int index) {
@@ -209,7 +208,7 @@ SearchWidget::SearchWidget(QWidget* parent)
   connect(moreMenu_, &QMenu::aboutToShow, this, &SearchWidget::initMoreMenu);
 
   // List
-  setViewMode(taiga::session.searchListViewMode());
+  setViewMode(session.searchListViewMode());
 
   // Search
   connect(mainWindow()->searchBox(), &QLineEdit::returnPressed, this,
@@ -230,12 +229,12 @@ SearchWidget::SearchWidget(QWidget* parent)
 }
 
 void SearchWidget::saveState() {
-  taiga::session.setSearchListFilters(proxyModel_->filters());
-  taiga::session.setSearchListSortColumn(proxyModel_->sortColumn());
-  taiga::session.setSearchListSortOrder(proxyModel_->sortOrder());
-  taiga::session.setSearchListSecondarySortColumn(proxyModel_->secondarySortColumn());
-  taiga::session.setSearchListSecondarySortOrder(proxyModel_->secondarySortOrder());
-  taiga::session.setSearchListViewMode(viewMode_);
+  session.setSearchListFilters(proxyModel_->filters());
+  session.setSearchListSortColumn(proxyModel_->sortColumn());
+  session.setSearchListSortOrder(proxyModel_->sortOrder());
+  session.setSearchListSecondarySortColumn(proxyModel_->secondarySortColumn());
+  session.setSearchListSecondarySortOrder(proxyModel_->secondarySortOrder());
+  session.setSearchListViewMode(viewMode_);
 }
 
 void SearchWidget::initSortMenu() {
@@ -300,11 +299,10 @@ void SearchWidget::initViewMenu() {
 void SearchWidget::initMoreMenu() {
   moreMenu_->clear();
 
-  const auto actionHideNsfw =
-      moreMenu_->addAction(tr("Hide adult content"), this,
-                           [](bool checked) { taiga::settings()->setAppHideNsfw(checked); });
+  const auto actionHideNsfw = moreMenu_->addAction(
+      tr("Hide adult content"), this, [](bool checked) { gui::settings::setHideNsfw(checked); });
   actionHideNsfw->setCheckable(true);
-  actionHideNsfw->setChecked(taiga::settings()->appHideNsfw());
+  actionHideNsfw->setChecked(gui::settings::hideNsfw());
 }
 
 void SearchWidget::setViewMode(ListViewMode mode) {

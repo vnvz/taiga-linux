@@ -24,7 +24,7 @@
 #include <ranges>
 
 #include "base/string.hpp"
-#include "taiga/settings.hpp"
+#include "share/settings.hpp"
 #include "ui_settings_dialog.h"
 
 namespace gui {
@@ -48,27 +48,27 @@ SettingsPageSharing::SettingsPageSharing(Ui::SettingsDialog* ui, QDialog* dialog
 }
 
 void SettingsPageSharing::load() {
-  ui_->sharingEnabledCheckBox->setChecked(taiga::settings()->sharingEnabled());
+  ui_->sharingEnabledCheckBox->setChecked(share::settings::enabled());
   ui_->discordGroupBox->setEnabled(ui_->sharingEnabledCheckBox->isChecked());
   ui_->httpGroupBox->setEnabled(ui_->sharingEnabledCheckBox->isChecked());
 
-  ui_->discordEnabledCheckBox->setChecked(taiga::settings()->discordEnabled());
+  ui_->discordEnabledCheckBox->setChecked(share::settings::discordEnabled());
 
-  ui_->httpEnabledCheckBox->setChecked(taiga::settings()->webhookEnabled());
+  ui_->httpEnabledCheckBox->setChecked(share::settings::webhookEnabled());
   emit ui_->httpEnabledCheckBox->toggled(ui_->httpEnabledCheckBox->isChecked());
-  ui_->httpUrlLineEdit->setText(QString::fromStdString(taiga::settings()->webhookUrl()));
+  ui_->httpUrlLineEdit->setText(QString::fromStdString(share::settings::webhookUrl()));
   ui_->httpHeadersPlainTextEdit->setPlainText(
-      toStringList(taiga::settings()->webhookHeaders()).join(u'\n'));
+      toStringList(share::settings::webhookHeaders()).join(u'\n'));
 }
 
 void SettingsPageSharing::apply() const {
-  taiga::settings()->setSharingEnabled(ui_->sharingEnabledCheckBox->isChecked());
-  taiga::settings()->setDiscordEnabled(ui_->discordEnabledCheckBox->isChecked());
+  share::settings::setEnabled(ui_->sharingEnabledCheckBox->isChecked());
+  share::settings::setDiscordEnabled(ui_->discordEnabledCheckBox->isChecked());
 
-  taiga::settings()->setWebhookEnabled(ui_->httpEnabledCheckBox->isChecked());
-  taiga::settings()->setWebhookUrl(ui_->httpUrlLineEdit->text().trimmed().toStdString());
+  share::settings::setWebhookEnabled(ui_->httpEnabledCheckBox->isChecked());
+  share::settings::setWebhookUrl(ui_->httpUrlLineEdit->text().trimmed().toStdString());
   const auto lines = ui_->httpHeadersPlainTextEdit->toPlainText().split(u'\n');
-  taiga::settings()->setWebhookHeaders(
+  share::settings::setWebhookHeaders(
       toVector(lines | std::views::transform([](const QString& s) { return s.trimmed(); }) |
                std::views::filter([](const QString& s) { return !s.isEmpty(); }) |
                std::ranges::to<QStringList>()));
