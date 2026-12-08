@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>moe.taiga.Taiga</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Taiga</name>
+  <summary>Track the anime you watch and synchronize your progress</summary>
+  <description>
+    <p>
+      Taiga automatically detects the anime videos you watch on your computer and
+      synchronizes your progress with AniList, Kitsu or MyAnimeList.
+    </p>
+    <p>
+      This is an unofficial Linux build. Media players are detected via MPRIS, so mpv
+      needs the mpv-mpris plugin.
+    </p>
+  </description>
+  <launchable type="desktop-id">moe.taiga.Taiga.desktop</launchable>
+  <provides>
+    <binary>taiga</binary>
+  </provides>
+  <url type="homepage">https://taiga.moe/</url>
+  <developer id="moe.taiga">
+    <name>Eren Okka</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.0.0" date="2026-12-07"/>
+  </releases>
+</component>

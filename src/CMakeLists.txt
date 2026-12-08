@@ -47,6 +47,20 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
 	)
 endif()
 
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	include(GNUInstallDirs)
+	set(TAIGA_APP_ID moe.taiga.Taiga)
+	target_compile_definitions(taiga PRIVATE TAIGA_APP_ID="${TAIGA_APP_ID}")
+	install(TARGETS taiga RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+	install(FILES resources/linux/${TAIGA_APP_ID}.desktop
+		DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+	install(FILES resources/linux/${TAIGA_APP_ID}.metainfo.xml
+		DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+	install(FILES resources/icons/taiga.png
+		DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
+		RENAME ${TAIGA_APP_ID}.png)
+endif()
+
 qt_add_translations(taiga
 	SOURCE_TARGETS taiga-gui
 	TS_FILE_BASE taiga

@@ -81,6 +81,10 @@ Application::Application(int& argc, char* argv[])
   setApplicationVersion(QString::fromStdString(taiga::version().to_string()));
   setOrganizationDomain("taiga.moe");
   setOrganizationName("erengy");
+#ifdef TAIGA_APP_ID
+  // Lets the desktop (e.g. Wayland compositors) find our .desktop file and icon
+  setDesktopFileName(TAIGA_APP_ID);
+#endif
 }
 
 Application::~Application() {
