@@ -22,6 +22,7 @@
 #include <QFileInfo>
 #include <QLocalSocket>
 #include <QMouseEvent>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QTranslator>
 #include <chrono>
@@ -48,8 +49,33 @@
 
 namespace app {
 
+namespace {
+
+#ifndef Q_OS_WINDOWS
+// Per-user directory that is cleared on logout (usually $XDG_RUNTIME_DIR)
+QString runtimePath(const QString& fileName) {
+  const auto directory = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+  return u"%1/%2"_s.arg(directory, fileName);
+}
+#endif
+
+QString localServerName() {
+#ifdef Q_OS_WINDOWS
+  return TAIGA_APP_NAME;
+#else
+  // A bare name would resolve to a socket in /tmp, which is shared between users
+  return runtimePath(u"%1.socket"_s.arg(TAIGA_APP_NAME));
+#endif
+}
+
+}  // namespace
+
 Application::Application(int& argc, char* argv[])
+#ifdef Q_OS_WINDOWS
     : QApplication(argc, argv), sharedMemory_(TAIGA_APP_NAME) {
+#else
+    : QApplication(argc, argv) {
+#endif
   setApplicationName("taiga");
   setApplicationDisplayName("Taiga");
   setApplicationVersion(QString::fromStdString(taiga::version().to_string()));
@@ -78,12 +104,16 @@ int Application::run() {
 
   if (hasPreviousInstance()) {
     activatePreviousInstance();
-    qDebug() << "Another instance of Taiga is running.";
+    qWarning() << "Another instance of Taiga is running.";
     return 0;
   }
 
   connect(&localServer_, &QLocalServer::newConnection, this, &Application::onNewConnection);
-  localServer_.listen(TAIGA_APP_NAME);
+  // We are the only instance, so a leftover socket from a crashed one can be removed
+  QLocalServer::removeServer(localServerName());
+  if (!localServer_.listen(localServerName())) {
+    qWarning() << "Cannot listen on local server:" << localServer_.errorString();
+  }
 
   if (!taiga::settingsStore()->exists()) {
     app::migrateSettingsFromV1();
@@ -169,12 +199,22 @@ bool Application::notify(QObject* receiver, QEvent* event) {
 }
 
 bool Application::hasPreviousInstance() {
+#ifdef Q_OS_WINDOWS
   return !sharedMemory_.create(1);
+#else
+  // System V shared memory outlives a crashed process, and its key files in
+  // /tmp are shared between users. A lock file left behind by a crashed
+  // process is detected as stale via the PID it contains.
+  lockFile_ = std::make_unique<QLockFile>(runtimePath(u"%1.lock"_s.arg(TAIGA_APP_NAME)));
+  // Taiga runs for hours, so the lock must never be considered stale by age
+  lockFile_->setStaleLockTime(std::chrono::milliseconds::zero());
+  return !lockFile_->tryLock();
+#endif
 }
 
 void Application::activatePreviousInstance() {
   QLocalSocket socket;
-  socket.connectToServer(TAIGA_APP_NAME);
+  socket.connectToServer(localServerName());
   socket.waitForConnected(std::chrono::milliseconds(1000).count());
 }
 

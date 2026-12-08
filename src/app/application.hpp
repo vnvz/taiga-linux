@@ -22,7 +22,13 @@
 #include <QCommandLineParser>
 #include <QLocalServer>
 #include <QPointer>
+#include <memory>
+
+#ifdef Q_OS_WINDOWS
 #include <QSharedMemory>
+#else
+#include <QLockFile>
+#endif
 
 namespace gui {
 class MainWindow;
@@ -62,7 +68,11 @@ private:
   } options_;
 
   QCommandLineParser parser_;
+#ifdef Q_OS_WINDOWS
   QSharedMemory sharedMemory_;
+#else
+  std::unique_ptr<QLockFile> lockFile_;
+#endif
   QLocalServer localServer_;
   QPointer<gui::MainWindow> window_;
 };
