@@ -17,7 +17,11 @@ if (NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
 endif()
 
 option(TAIGA_ENABLE_TESTS "Build tests" ON)
-option(TAIGA_PORTABLE "Portable mode" ON)
+if (WIN32)
+	option(TAIGA_PORTABLE "Portable mode" ON)
+else()
+	option(TAIGA_PORTABLE "Portable mode" OFF)
+endif()
 
 include(CompileCommands)
 include(StandardLibrary)
