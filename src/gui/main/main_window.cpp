@@ -47,6 +47,7 @@
 #include "gui/search/search_widget.hpp"
 #include "gui/settings/settings.hpp"
 #include "gui/settings/settings_dialog.hpp"
+#include "gui/torrents/torrents_widget.hpp"
 #include "gui/utils/format.hpp"
 #include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
@@ -248,8 +249,9 @@ void MainWindow::initPage(MainWindowPage page) {
       initPage(ui_->libraryPage, libraryWidget_);
       break;
 
-    // NOLINTNEXTLINE(bugprone-branch-clone)
     case MainWindowPage::Torrents:
+      torrentsWidget_ = new TorrentsWidget(ui_->torrentsPage);
+      initPage(ui_->torrentsPage, torrentsWidget_);
       break;
 
     case MainWindowPage::Profile:

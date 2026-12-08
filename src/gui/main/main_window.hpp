@@ -40,6 +40,7 @@ class ListWidget;
 class NavigationWidget;
 class NowPlayingWidget;
 class SearchWidget;
+class TorrentsWidget;
 class StatusBarController;
 class TrayIcon;
 
@@ -92,6 +93,7 @@ private:
   Ui::MainWindow* ui_ = nullptr;
 
   HistoryWidget* historyWidget_ = nullptr;
+  TorrentsWidget* torrentsWidget_ = nullptr;
   LibraryWidget* libraryWidget_ = nullptr;
   ListWidget* listWidget_ = nullptr;
   NavigationController* navigationController_ = nullptr;

@@ -77,6 +77,8 @@ target_sources(taiga-gui PRIVATE
 	models/history_proxy_model.hpp
 	models/library_model.cpp
 	models/library_model.hpp
+	models/torrent_model.cpp
+	models/torrent_model.hpp
 
 	search/search_widget.cpp
 	search/search_widget.hpp
@@ -103,8 +105,13 @@ target_sources(taiga-gui PRIVATE
 	settings/settings_page_sharing.hpp
 	settings/settings_page_streaming.cpp
 	settings/settings_page_streaming.hpp
+	settings/settings_page_torrents.cpp
+	settings/settings_page_torrents.hpp
 	settings/settings_player_list.cpp
 	settings/settings_player_list.hpp
+
+	torrents/torrents_widget.cpp
+	torrents/torrents_widget.hpp
 
 	utils/format.cpp
 	utils/format.hpp

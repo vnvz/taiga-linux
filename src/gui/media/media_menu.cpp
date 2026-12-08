@@ -51,6 +51,7 @@
 #include "track/play.hpp"
 #include "track/scanner.hpp"
 #include "track/settings.hpp"
+#include "track/torrent_feed.hpp"
 
 namespace gui {
 
@@ -438,8 +439,10 @@ void MediaMenu::startNewRewatch() const {
 
 void MediaMenu::torrents() const {
   const auto& item = items_.front();
+  const auto title = QString::fromStdString(anime::preferredTitle(item));
+  track::torrents::feed()->search(title);
   mainWindow()->navigateTo(MainWindowPage::Torrents);
-  mainWindow()->searchBox()->setText(QString::fromStdString(anime::preferredTitle(item)));
+  mainWindow()->searchBox()->setText(title);
 }
 
 void MediaMenu::viewDetails() const {
@@ -658,8 +661,7 @@ void MediaMenu::addTorrentsItems() {
   if (isBatch()) return;
 
   // Torrents
-  addAction(theme()->getIcon("rss_feed"), tr("Torrents"), this, &MediaMenu::torrents)
-      ->setDisabled(true);  // placeholder
+  addAction(theme()->getIcon("rss_feed"), tr("Search for torrents"), this, &MediaMenu::torrents);
 }
 
 void MediaMenu::addMetaItems() {

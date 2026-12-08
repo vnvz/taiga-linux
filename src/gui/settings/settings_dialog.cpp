@@ -27,6 +27,7 @@
 #include "gui/settings/settings_page_recognition.hpp"
 #include "gui/settings/settings_page_sharing.hpp"
 #include "gui/settings/settings_page_streaming.hpp"
+#include "gui/settings/settings_page_torrents.hpp"
 #include "gui/utils/theme.hpp"
 #include "ui_settings_dialog.h"
 
@@ -77,10 +78,11 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::S
     addChild(item, "Streaming", ui_->streamingPage);
   }
   addItem("share", "Sharing", ui_->sharingPage);
+  auto* torrentsPage = new SettingsPageTorrents(ui_, this);
   {
-    auto item = addItem("rss_feed", "Torrents");
-    addChild(item, "Downloads");
-    addChild(item, "Filters");
+    auto item = addItem("rss_feed", "Torrents", torrentsPage->sourcesPage());
+    addChild(item, "Downloads", torrentsPage->downloadsPage());
+    addChild(item, "Filters", torrentsPage->filtersPage());
   }
   {
     auto item = addItem("warning", "Advanced", ui_->advancedPage);
@@ -124,6 +126,7 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::S
       new SettingsPageRecognition(ui_, this),
       new SettingsPageSharing(ui_, this),
       new SettingsPageStreaming(ui_, this),
+      torrentsPage,
       // clang-format on
   };
   for (auto page : pages_) {
