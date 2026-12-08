@@ -85,7 +85,10 @@ private slots:
 
     QTest::newRow("inside") << u"C:/Anime/Title/01.mkv"_s << true;
     QTest::newRow("case") << u"c:/anime/Title/01.mkv"_s << true;
+#ifdef Q_OS_WINDOWS
+    // Elsewhere, a backslash is part of the file name
     QTest::newRow("backslashes") << u"C:\\Anime\\01.mkv"_s << true;
+#endif
     QTest::newRow("second folder") << u"D:/Videos/01.mkv"_s << true;
     QTest::newRow("folder itself") << u"C:/Anime"_s << false;
     QTest::newRow("similar name") << u"C:/Anime2/01.mkv"_s << false;
