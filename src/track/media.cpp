@@ -20,9 +20,11 @@
 
 #include <QCoreApplication>
 #include <algorithm>
+#include <functional>
 #include <optional>
 #include <ranges>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -30,6 +32,7 @@
 #include "media/anime_db.hpp"
 #include "taiga/settings_store.hpp"
 #include "track/episode.hpp"
+#include "track/media_platform.hpp"
 #include "track/media_player.hpp"
 #include "track/recognition.hpp"
 #include "track/settings.hpp"
@@ -48,21 +51,6 @@ struct ResolvedMedia {
   Episode episode;
   std::optional<std::string> file;
 };
-
-#ifdef Q_OS_WINDOWS
-PlayerWindow toPlayerWindow(const anisthesia::win::Result& result) {
-  PlayerWindow window{
-      .player = result.player,
-      .handle = result.window.handle,
-  };
-
-  for (const auto& item : result.media) {
-    window.media.information.append_range(item.information);
-  }
-
-  return window;
-}
-#endif
 
 MediaFields extractMediaFields(const anisthesia::Media& media) {
   MediaFields fields;
@@ -115,12 +103,19 @@ std::optional<ResolvedMedia> resolveMedia(const MediaFields& fields) {
 }  // namespace
 
 std::optional<DetectedMedia> detectMedia(std::vector<PlayerWindow> windows,
-                                         const void* previousHandle) {
-  if (previousHandle) {
-    std::ranges::stable_partition(windows, [previousHandle](const PlayerWindow& window) {
-      return window.handle == previousHandle;
+                                         const std::string& previousId) {
+  const auto priority = [&previousId](const PlayerWindow& window) {
+    const auto hasFile = std::ranges::any_of(window.media.information, [](const auto& info) {
+      return info.type == anisthesia::MediaInfoType::File;
     });
-  }
+    return std::tuple{
+        window.media.state == anisthesia::MediaState::Playing,
+        !previousId.empty() && window.id == previousId,
+        hasFile,
+    };
+  };
+  // Stable, so that players of equal priority keep the platform's order
+  std::ranges::stable_sort(windows, std::ranges::greater{}, priority);
 
   for (auto& window : windows) {
     auto resolved = resolveMedia(extractMediaFields(window.media));
@@ -174,36 +169,27 @@ bool Detection::isEnabled() const {
 }
 
 void Detection::setPollingEnabled(bool enabled) {
-#ifdef Q_OS_WINDOWS
-  if (enabled) {
+  if (enabled && platform::isSupported()) {
     pollTimer_->start(settings::detectionInterval());
   } else {
     pollTimer_->stop();
     reset();
   }
-#endif
 }
 
 void Detection::poll() {
-#ifdef Q_OS_WINDOWS
   const auto players = getEnabledPlayers(players_, settings::disabledPlayers(),
                                          settings::streamingDetectionEnabled());
 
-  static const auto mediaProc = [](const anisthesia::MediaInfo&) {
-    return true;  // Accept all media
-  };
-
-  std::vector<anisthesia::win::Result> results;
-  if (!anisthesia::win::GetResults(players, mediaProc, results)) {
+  std::vector<PlayerWindow> windows;
+  if (!platform::getPlayerWindows(players, windows)) {
     reset();
     return;
   }
 
-  auto windows = results | std::views::transform(toPlayerWindow) | std::ranges::to<std::vector>();
-
-  // The previous window stays detected only if its episode was identified
-  const void* previousHandle = isMediaIdentified() ? currentWindowHandle_ : nullptr;
-  auto detected = detectMedia(std::move(windows), previousHandle);
+  // The previous player stays detected only if its episode was identified
+  const auto previousId = isMediaIdentified() ? currentPlayerId_ : std::string{};
+  auto detected = detectMedia(std::move(windows), previousId);
 
   if (!detected) {
     reset();
@@ -212,7 +198,7 @@ void Detection::poll() {
 
   currentPlayer_ = std::move(detected->window.player);
   currentMedia_ = std::move(detected->window.media);
-  currentWindowHandle_ = detected->window.handle;
+  currentPlayerId_ = std::move(detected->window.id);
   currentFile_ = std::move(detected->file);
   auto& episode = detected->episode;
 
@@ -223,7 +209,6 @@ void Detection::poll() {
     currentEpisode_ = episode;
     emit currentEpisodeChanged(episode);
   }
-#endif
 }
 
 bool Detection::isMediaIdentified() const {
@@ -231,11 +216,7 @@ bool Detection::isMediaIdentified() const {
 }
 
 bool Detection::isPlayerFocused() const {
-#ifdef Q_OS_WINDOWS
-  return currentWindowHandle_ && currentWindowHandle_ == static_cast<void*>(GetForegroundWindow());
-#else
-  return true;  // no way to tell yet
-#endif
+  return platform::isPlayerFocused(currentPlayerId_);
 }
 
 void Detection::setCurrentEpisodeAnimeId(int animeId) {
@@ -249,7 +230,7 @@ void Detection::reset() {
   currentPlayer_.reset();
   currentMedia_.reset();
   currentFile_.reset();
-  currentWindowHandle_ = nullptr;
+  currentPlayerId_.clear();
 
   if (currentEpisode_) {
     currentEpisode_.reset();

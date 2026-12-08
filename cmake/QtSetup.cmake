@@ -15,6 +15,10 @@ find_package(Qt6 REQUIRED COMPONENTS
 	Widgets
 )
 
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	find_package(Qt6 REQUIRED COMPONENTS DBus)
+endif()
+
 if (NOT TARGET Qt6::QWebpPlugin)
 	message(FATAL_ERROR "Qt Image Formats module (qtimageformats) is required")
 endif()

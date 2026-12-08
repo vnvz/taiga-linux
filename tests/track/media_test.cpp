@@ -19,18 +19,22 @@
 #include "track/media.hpp"
 
 #include <QTest>
-#include <array>
+#include <string>
+#include <utility>
 
 #include "track/episode.hpp"
 
 using anisthesia::MediaInfoType;
+using anisthesia::MediaState;
 using track::media::PlayerWindow;
 
 namespace {
 
-PlayerWindow makeWindow(void* handle, std::vector<anisthesia::MediaInfo> information) {
-  PlayerWindow window{.handle = handle};
+PlayerWindow makeWindow(std::string id, std::vector<anisthesia::MediaInfo> information,
+                        MediaState state = MediaState::Unknown) {
+  PlayerWindow window{.id = std::move(id)};
   window.player.name = "Player";
+  window.media.state = state;
   window.media.information = std::move(information);
   return window;
 }
@@ -43,11 +47,10 @@ class MediaTest : public QObject {
 private slots:
   void videoFile() {
     const auto detected = track::media::detectMedia(
-        {makeWindow(handle(0), {{MediaInfoType::File, "C:/Anime/[Group] Title - 03.mkv"}})},
-        nullptr);
+        {makeWindow(id(0), {{MediaInfoType::File, "C:/Anime/[Group] Title - 03.mkv"}})}, {});
     if (!detected) QFAIL("Nothing detected");
 
-    QCOMPARE(detected->window.handle, handle(0));
+    QCOMPARE(detected->window.id, id(0));
     QCOMPARE(detected->window.player.name, "Player");
     QCOMPARE(detected->file, "C:/Anime/[Group] Title - 03.mkv");
     QCOMPARE(detected->episode.element(anitomy::ElementKind::Title), "Title");
@@ -56,13 +59,13 @@ private slots:
 
   void firstVideoFile() {
     const auto detected =
-        track::media::detectMedia({makeWindow(handle(0),
+        track::media::detectMedia({makeWindow(id(0),
                                               {
                                                   {MediaInfoType::File, "C:/Anime/Title - 03.ass"},
                                                   {MediaInfoType::File, "C:/Anime/Title - 03.mkv"},
                                                   {MediaInfoType::File, "C:/Anime/Title - 04.mkv"},
                                               })},
-                                  nullptr);
+                                  {});
     if (!detected) QFAIL("Nothing detected");
 
     QCOMPARE(detected->file, "C:/Anime/Title - 03.mkv");
@@ -72,28 +75,28 @@ private slots:
     // The title would describe the same file
     const auto detected = track::media::detectMedia(
         {
-            makeWindow(handle(0),
+            makeWindow(id(0),
                        {
                            {MediaInfoType::File, "C:/Music/Title - 01.mp3"},
                            {MediaInfoType::Title, "Title - 01"},
                        }),
-            makeWindow(handle(1), {{MediaInfoType::Title, "Other - 02"}}),
+            makeWindow(id(1), {{MediaInfoType::Title, "Other - 02"}}),
         },
-        nullptr);
+        {});
     if (!detected) QFAIL("Nothing detected");
 
-    QCOMPARE(detected->window.handle, handle(1));
+    QCOMPARE(detected->window.id, id(1));
     QCOMPARE(detected->episode.element(anitomy::ElementKind::Title), "Other");
   }
 
   void title() {
     const auto detected =
-        track::media::detectMedia({makeWindow(handle(0),
+        track::media::detectMedia({makeWindow(id(0),
                                               {
                                                   {MediaInfoType::Title, "First - 01"},
                                                   {MediaInfoType::Title, "Second - 02"},
                                               })},
-                                  nullptr);
+                                  {});
     if (!detected) QFAIL("Nothing detected");
 
     QVERIFY(!detected->file);
@@ -102,13 +105,13 @@ private slots:
 
   void windowTitleOverPageTitle() {
     const auto detected =
-        track::media::detectMedia({makeWindow(handle(0),
+        track::media::detectMedia({makeWindow(id(0),
                                               {
                                                   {MediaInfoType::Title, "Page - 01"},
                                                   {MediaInfoType::Unknown, "Window - 02"},
                                                   {MediaInfoType::Tab, "Tab - 03"},
                                               })},
-                                  nullptr);
+                                  {});
     if (!detected) QFAIL("Nothing detected");
 
     QCOMPARE(detected->episode.element(anitomy::ElementKind::Title), "Window");
@@ -117,53 +120,102 @@ private slots:
   void windowsInOrder() {
     const auto detected = track::media::detectMedia(
         {
-            makeWindow(handle(0), {}),
-            makeWindow(handle(1), {{MediaInfoType::Title, "First - 01"}}),
-            makeWindow(handle(2), {{MediaInfoType::Title, "Second - 01"}}),
+            makeWindow(id(0), {}),
+            makeWindow(id(1), {{MediaInfoType::Title, "First - 01"}}),
+            makeWindow(id(2), {{MediaInfoType::Title, "Second - 01"}}),
         },
-        nullptr);
+        {});
     if (!detected) QFAIL("Nothing detected");
 
-    QCOMPARE(detected->window.handle, handle(1));
+    QCOMPARE(detected->window.id, id(1));
   }
 
   void previousWindowFirst() {
     const auto detected = track::media::detectMedia(
         {
-            makeWindow(handle(0), {{MediaInfoType::Title, "First - 01"}}),
-            makeWindow(handle(1), {{MediaInfoType::Title, "Second - 01"}}),
+            makeWindow(id(0), {{MediaInfoType::Title, "First - 01"}}),
+            makeWindow(id(1), {{MediaInfoType::Title, "Second - 01"}}),
         },
-        handle(1));
+        id(1));
     if (!detected) QFAIL("Nothing detected");
 
-    QCOMPARE(detected->window.handle, handle(1));
+    QCOMPARE(detected->window.id, id(1));
     QCOMPARE(detected->episode.element(anitomy::ElementKind::Title), "Second");
   }
 
   void previousWindowWithoutEpisode() {
     const auto detected = track::media::detectMedia(
         {
-            makeWindow(handle(0), {{MediaInfoType::Title, "First - 01"}}),
-            makeWindow(handle(1), {}),
+            makeWindow(id(0), {{MediaInfoType::Title, "First - 01"}}),
+            makeWindow(id(1), {}),
         },
-        handle(1));
+        id(1));
     if (!detected) QFAIL("Nothing detected");
 
-    QCOMPARE(detected->window.handle, handle(0));
+    QCOMPARE(detected->window.id, id(0));
+  }
+
+  void playingBeforePrevious() {
+    // e.g. a browser tab that was paused hours ago, while a video player plays
+    const auto detected = track::media::detectMedia(
+        {
+            makeWindow(id(0), {{MediaInfoType::Title, "First - 01"}}, MediaState::Paused),
+            makeWindow(id(1), {{MediaInfoType::File, "/Anime/Second - 01.mkv"}},
+                       MediaState::Playing),
+        },
+        id(0));
+    if (!detected) QFAIL("Nothing detected");
+
+    QCOMPARE(detected->window.id, id(1));
+  }
+
+  void previousBeforeOtherPlaying() {
+    const auto detected = track::media::detectMedia(
+        {
+            makeWindow(id(0), {{MediaInfoType::Title, "First - 01"}}, MediaState::Playing),
+            makeWindow(id(1), {{MediaInfoType::Title, "Second - 01"}}, MediaState::Playing),
+        },
+        id(1));
+    if (!detected) QFAIL("Nothing detected");
+
+    QCOMPARE(detected->window.id, id(1));
+  }
+
+  void fileBeforeTitle() {
+    const auto detected = track::media::detectMedia(
+        {
+            makeWindow(id(0), {{MediaInfoType::Title, "First - 01"}}, MediaState::Paused),
+            makeWindow(id(1), {{MediaInfoType::File, "/Anime/Second - 01.mkv"}},
+                       MediaState::Paused),
+        },
+        {});
+    if (!detected) QFAIL("Nothing detected");
+
+    QCOMPARE(detected->window.id, id(1));
+  }
+
+  void emptyIdIsNeverPrevious() {
+    const auto detected = track::media::detectMedia(
+        {
+            makeWindow({}, {{MediaInfoType::Title, "First - 01"}}),
+            makeWindow(id(1), {{MediaInfoType::File, "/Anime/Second - 01.mkv"}}),
+        },
+        {});
+    if (!detected) QFAIL("Nothing detected");
+
+    QCOMPARE(detected->window.id, id(1));
   }
 
   void nothingPlaying() {
-    QVERIFY(!track::media::detectMedia({}, nullptr));
-    QVERIFY(!track::media::detectMedia({makeWindow(handle(0), {})}, nullptr));
+    QVERIFY(!track::media::detectMedia({}, {}));
+    QVERIFY(!track::media::detectMedia({makeWindow(id(0), {})}, {}));
   }
 
 private:
-  // Stand-in for a window handle
-  void* handle(const std::size_t index) {
-    return &handles_.at(index);
+  // Stand-in for a window handle or MPRIS bus name
+  static std::string id(const std::size_t index) {
+    return std::to_string(index);
   }
-
-  std::array<int, 3> handles_{};
 };
 
 QTEST_APPLESS_MAIN(MediaTest)

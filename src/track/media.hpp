@@ -32,7 +32,9 @@ namespace track::media {
 
 struct PlayerWindow {
   anisthesia::Player player;
-  void* handle = nullptr;
+  // Opaque identifier used to keep following the same player between polls
+  // (a window handle on Windows, an MPRIS bus name on Linux)
+  std::string id;
   anisthesia::Media media;
 };
 
@@ -42,8 +44,14 @@ struct DetectedMedia {
   std::optional<std::string> file;
 };
 
+// Returns the media of the first player whose media resolves to an episode,
+// checking players in this order:
+// 1. ones that are playing (e.g. not a browser tab paused hours ago),
+// 2. the previous one (`previousId`), to avoid switching back and forth,
+// 3. ones with a local file, which is a stronger signal than a page title,
+// 4. the rest, in the order that the platform reported them.
 std::optional<DetectedMedia> detectMedia(std::vector<PlayerWindow> windows,
-                                         const void* previousHandle);
+                                         const std::string& previousId);
 
 class Detection final : public QObject {
   Q_OBJECT
@@ -82,7 +90,7 @@ private:
   std::optional<media_t> currentMedia_;
   std::optional<std::string> currentFile_;
   std::optional<player_t> currentPlayer_;
-  void* currentWindowHandle_ = nullptr;
+  std::string currentPlayerId_;
   std::vector<player_t> players_;
 
   QTimer* pollTimer_;

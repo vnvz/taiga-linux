@@ -5,6 +5,7 @@ target_sources(taiga-track PRIVATE
 	episode.hpp
 	media.cpp
 	media.hpp
+	media_platform.hpp
 	media_player.cpp
 	media_player.hpp
 	play.cpp
@@ -34,6 +35,15 @@ target_sources(taiga-track PRIVATE
 	update_state.hpp
 	update_trigger.hpp
 )
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
+	target_sources(taiga-track PRIVATE media_platform_windows.cpp)
+elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	target_sources(taiga-track PRIVATE media_platform_linux.cpp)
+	target_link_libraries(taiga-track PRIVATE Qt6::DBus)
+else()
+	target_sources(taiga-track PRIVATE media_platform_other.cpp)
+endif()
 
 target_link_libraries(taiga-track PUBLIC
 	Qt6::Core
