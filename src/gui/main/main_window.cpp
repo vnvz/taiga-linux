@@ -423,7 +423,13 @@ void MainWindow::initTrayIcon() {
   menu->addSeparator();
   menu->addAction(ui_->actionExit);
 
-  trayIcon_ = new TrayIcon(this, windowIcon(), menu);
+#ifdef Q_OS_WINDOWS
+  const QIcon trayIcon = windowIcon();
+#else
+  // Monochrome, like the other icons in Linux system trays
+  const QIcon& trayIcon = theme()->getIcon("tray");
+#endif
+  trayIcon_ = new TrayIcon(this, trayIcon, menu);
 
   connect(trayIcon_, &TrayIcon::activated, this, &MainWindow::displayWindow);
   connect(trayIcon_, &TrayIcon::messageClicked, this, &MainWindow::displayWindow);

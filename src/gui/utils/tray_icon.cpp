@@ -18,14 +18,24 @@
 
 #include "tray_icon.hpp"
 
+#include <QApplication>
+#include <QEvent>
 #include <QMenu>
 #include <QPainter>
 #include <QSystemTrayIcon>
+#include <array>
 #include <utility>
 
 #include "gui/utils/theme.hpp"
 
 namespace gui {
+
+namespace {
+
+// System trays pick the closest size (e.g. 22 px on KDE Plasma, 16 or 32 px on Windows)
+constexpr std::array kIconSizes{16, 22, 24, 32, 48, 64};
+
+}  // namespace
 
 TrayIcon::TrayIcon(QObject* parent, QIcon icon, QMenu* menu) : baseIcon_(std::move(icon)) {
   if (!QSystemTrayIcon::isSystemTrayAvailable()) {
@@ -36,7 +46,7 @@ TrayIcon::TrayIcon(QObject* parent, QIcon icon, QMenu* menu) : baseIcon_(std::mo
 
   icon_ = new QSystemTrayIcon(parent);
   icon_->setContextMenu(contextMenu_);
-  icon_->setIcon(baseIcon_);
+  updateIcon();
   icon_->setToolTip("Taiga");
   icon_->show();
 
@@ -52,6 +62,16 @@ TrayIcon::TrayIcon(QObject* parent, QIcon icon, QMenu* menu) : baseIcon_(std::mo
           });
 
   connect(icon_, &QSystemTrayIcon::messageClicked, this, &TrayIcon::messageClicked);
+
+  // Monochrome icons are tinted with the palette's text color, so they follow palette changes
+  qApp->installEventFilter(this);
+}
+
+bool TrayIcon::eventFilter(QObject* watched, QEvent* event) {
+  if (event->type() == QEvent::ApplicationPaletteChange && watched == qApp) {
+    updateIcon();
+  }
+  return QObject::eventFilter(watched, event);
 }
 
 bool TrayIcon::isAvailable() const {
@@ -74,23 +94,21 @@ void TrayIcon::showMessage(const QString& title, const QString& message) {
 void TrayIcon::updateIcon() {
   if (!icon_) return;
 
-  if (badge_ == Badge::None) {
-    icon_->setIcon(baseIcon_);
-    return;
+  // Rendered into plain pixmaps: StatusNotifierItem hosts would look up a named icon (e.g. one from
+  // SvgIconEngine) in the system icon theme instead.
+  QIcon icon;
+  for (const int size : kIconSizes) {
+    QPixmap pixmap = baseIcon_.pixmap(QSize(size, size));
+    if (badge_ != Badge::None) paintBadge(pixmap);
+    icon.addPixmap(pixmap);
   }
-
-  const auto sizes = baseIcon_.availableSizes();
-  const QSize size = sizes.isEmpty() ? QSize(64, 64) : sizes.front();
-
-  QPixmap pixmap = baseIcon_.pixmap(size);
-  paintBadge(pixmap);
-  icon_->setIcon(QIcon(pixmap));
+  icon_->setIcon(icon);
 }
 
 void TrayIcon::paintBadge(QPixmap& pixmap) const {
   const auto color = badge_ == Badge::Success ? Theme::successColor() : Theme::errorColor();
 
-  const QSize pixmapSize = pixmap.size();
+  const QSize pixmapSize = pixmap.deviceIndependentSize().toSize();
   const int size = pixmapSize.width() / 2;
   const QRect rect(pixmapSize.width() - size, pixmapSize.height() - size, size, size);
 

@@ -48,6 +48,9 @@ signals:
   void activated();
   void messageClicked();
 
+protected:
+  bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
   void updateIcon();
   void paintBadge(QPixmap& pixmap) const;
